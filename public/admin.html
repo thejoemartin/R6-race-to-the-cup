@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin &middot; Red Six Race to the Cup</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="arcade-hero">
+    <div class="arcade-screen">
+      <img class="hero-bg" src="assets/cover/stadium-bg.jpg" alt="">
+      <div class="stadium-glow stadium-glow-left"></div>
+      <div class="stadium-glow stadium-glow-right"></div>
+      <div class="hero-logo">
+        <div class="hero-logo-title">RED SIX</div>
+        <div class="hero-logo-banner">ADMIN</div>
+      </div>
+      <img class="hero-robot" src="assets/cover/robot.png" alt="R.E.D.D. robot mascot">
+      <div class="hero-trophy-wrap">
+        <img src="assets/cover/trophy.png" alt="World Cup trophy">
+      </div>
+      <div class="arcade-subtitle">RESULTS &amp; SCORING CONTROL</div>
+      <div class="press-start blink">PRESS START</div>
+    </div>
+  </header>
+
+  <section class="panel admin-login" id="loginPanel">
+    <h2 class="section-title">ADMIN LOGIN</h2>
+    <label for="passwordInput">Password</label>
+    <input type="text" id="passwordInput" placeholder="Enter admin password">
+    <button class="primary" id="loginBtn">LOG IN</button>
+    <div class="form-msg" id="loginMsg"></div>
+  </section>
+
+  <div id="adminContent" style="display:none;">
+    <section class="panel">
+      <h2 class="section-title">MATCH RESULTS</h2>
+      <div id="matchAdminList"></div>
+      <button class="primary" id="saveResultsBtn">SAVE RESULTS</button>
+      <div class="form-msg" id="resultsMsg"></div>
+    </section>
+
+    <section class="panel">
+      <h2 class="section-title">BONUS QUESTION ANSWERS</h2>
+      <div id="bonusAdminList"></div>
+      <button class="primary" id="saveBonusBtn">SAVE BONUS ANSWERS</button>
+      <div class="form-msg" id="bonusMsg"></div>
+    </section>
+
+    <section class="panel">
+      <h2 class="section-title">PARTICIPANTS (<span id="participantCount">0</span>)</h2>
+      <div id="participantList"></div>
+    </section>
+
+    <button class="pill-btn" id="logoutBtn">Log out</button>
+  </div>
+
+  <footer>
+    Red Six Race to the Cup &middot; <a href="/">back to leaderboard</a>
+  </footer>
+</div>
+
+<script src="admin.js"></script>
+</body>
+</html>

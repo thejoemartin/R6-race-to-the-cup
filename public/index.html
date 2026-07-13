@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Red Six Race to the Cup</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="arcade-hero">
+    <div class="arcade-screen">
+      <img class="hero-bg" src="assets/cover/stadium-bg.jpg" alt="">
+      <div class="stadium-glow stadium-glow-left"></div>
+      <div class="stadium-glow stadium-glow-right"></div>
+      <div class="hero-logo">
+        <div class="hero-logo-title">RED SIX</div>
+        <div class="hero-logo-banner">RACE TO THE CUP</div>
+      </div>
+      <img class="hero-robot" src="assets/cover/robot.png" alt="R.E.D.D. robot mascot">
+      <div class="hero-trophy-wrap">
+        <img src="assets/cover/trophy.png" alt="World Cup trophy">
+      </div>
+      <div class="arcade-subtitle">OFFICE WORLD CUP FINAL FOUR POOL</div>
+      <div class="press-start blink">PRESS START</div>
+    </div>
+  </header>
+
+  <div id="lockBanner" class="banner"></div>
+
+  <section class="panel" id="pickPanel">
+    <h2 class="section-title">MAKE YOUR PICK</h2>
+    <form id="pickForm">
+      <label for="nameInput">Your name</label>
+      <input type="text" id="nameInput" placeholder="e.g. Joe" maxlength="40" required>
+
+      <label>Pick your Final Four team</label>
+      <div class="team-grid" id="teamGrid"></div>
+
+      <h2 class="section-title" style="margin-top:26px;">BONUS QUESTIONS</h2>
+      <div id="bonusFields"></div>
+
+      <button type="submit" class="primary" id="submitBtn">LOCK IN MY PICK</button>
+      <div class="form-msg" id="formMsg"></div>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2 class="section-title">SCHEDULE</h2>
+    <div class="match-list" id="matchList"></div>
+  </section>
+
+  <section class="panel">
+    <h2 class="section-title">LEADERBOARD</h2>
+    <table class="leaderboard">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Name</th>
+          <th>Team</th>
+          <th>SF</th>
+          <th>3rd</th>
+          <th>Final</th>
+          <th>Bonus</th>
+          <th>Total</th>
+        </tr>
+      </thead>
+      <tbody id="leaderboardBody"></tbody>
+    </table>
+  </section>
+
+  <footer>
+    Red Six Race to the Cup &middot; <a href="/admin">admin</a>
+  </footer>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
