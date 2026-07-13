@@ -60,7 +60,7 @@ robotImg.src = 'assets/cover/robot.png';
 // ─── Constants ──────────────────────────────────────────────────────────────
 const GOAL_LEFT = 130, GOAL_RIGHT = 570, GOAL_TOP = 110, GOAL_BOTTOM = 300;
 const ZONE_W = (GOAL_RIGHT - GOAL_LEFT) / 3;
-const TOTAL_KICKS = 5;
+const TOTAL_KICKS = 6;
 
 function zoneFromX(x) {
   if (x < GOAL_LEFT + ZONE_W) return 0;      // left
@@ -244,31 +244,67 @@ function drawGoal() {
   }
 }
 
+const KEEPER_GROUND_Y = GOAL_BOTTOM - 6;
+
 function drawKeeper() {
-  const x = keeper.x, y = 210;
+  const x = keeper.x, y = KEEPER_GROUND_Y; // anchor = feet on the ground
   const diving = state === 'animating';
   const lean = diving ? (keeper.targetX - keeper.startX) * 0.15 : 0;
 
   ctx.save();
   ctx.translate(x, y);
-  if (diving) ctx.rotate(lean * 0.01);
+  if (diving) ctx.rotate(lean * 0.012);
 
-  ctx.fillStyle = '#f2b705';
-  ctx.strokeStyle = '#111';
+  const red = '#cc1122';
+  const dark = '#111';
+  ctx.fillStyle = red;
+  ctx.strokeStyle = dark;
   ctx.lineWidth = 2;
+
+  // legs (feet touch y=0, the ground)
+  ctx.beginPath();
+  ctx.roundRect(-10, -22, 8, 22, 2);
+  ctx.roundRect(2, -22, 8, 22, 2);
+  ctx.fill(); ctx.stroke();
+
   // body
   ctx.beginPath();
-  ctx.roundRect(-14, -20, 28, 40, 6);
+  ctx.roundRect(-14, -55, 28, 35, 6);
   ctx.fill(); ctx.stroke();
+
+  // arms out (keeper-ready pose)
+  ctx.beginPath();
+  ctx.roundRect(-30, -50, 16, 8, 4);
+  ctx.roundRect(14, -50, 16, 8, 4);
+  ctx.fill(); ctx.stroke();
+
   // head
   ctx.beginPath();
-  ctx.arc(0, -28, 10, 0, Math.PI*2);
+  ctx.roundRect(-11, -78, 22, 20, 5);
   ctx.fill(); ctx.stroke();
-  // arms out
+
+  // antenna
   ctx.beginPath();
-  ctx.roundRect(-30, -14, 16, 8, 4);
-  ctx.roundRect(14, -14, 16, 8, 4);
+  ctx.moveTo(0, -78); ctx.lineTo(0, -87);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, -89, 3, 0, Math.PI*2);
+  ctx.fillStyle = '#ffd23b';
   ctx.fill(); ctx.stroke();
+
+  // eyes
+  ctx.fillStyle = '#fff';
+  ctx.strokeStyle = dark;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(-5, -68, 4, 0, Math.PI*2);
+  ctx.arc(5, -68, 4, 0, Math.PI*2);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = dark;
+  ctx.beginPath();
+  ctx.arc(-5, -68, 1.6, 0, Math.PI*2);
+  ctx.arc(5, -68, 1.6, 0, Math.PI*2);
+  ctx.fill();
 
   ctx.restore();
 }
@@ -323,6 +359,7 @@ function drawStartScreen() {
   ctx.fillRect(0, 0, W, H);
   pixelText('RED SIX', W/2, H*0.32, 30, '#ff3b3b');
   pixelText('PENALTY SHOOTOUT', W/2, H*0.4, 14, '#fff');
+  pixelText('(by far the most important and exciting part of soccer)', W/2, H*0.445, 6, '#666');
   pixelText('CLICK IN THE GOAL TO AIM & SHOOT', W/2, H*0.54, 10, '#ccc');
   pixelText(`${TOTAL_KICKS} KICKS. GOOD LUCK.`, W/2, H*0.6, 10, '#ccc');
   if (Math.sin(frame*0.12) > 0) {
