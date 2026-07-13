@@ -129,6 +129,10 @@ class Handler(BaseHTTPRequestHandler):
             self._handle_delete_participant(body)
             return
 
+        if path == "/api/admin/restore":
+            self._handle_admin_restore(body)
+            return
+
         self._send_json(404, {"error": "Not found"})
 
     def _handle_pick(self, body):
@@ -228,6 +232,46 @@ class Handler(BaseHTTPRequestHandler):
             return
         db.delete_participant(name)
         state = db.get_full_state()
+        self._send_json(200, state)
+
+    def _handle_admin_restore(self, body):
+        # Replays a previously-backed-up snapshot (participants + results) into
+        # the database. Intentionally bypasses the pick-lock check below, since
+        # this is restoring already-collected data after a data loss, not
+        # accepting a fresh submission.
+        if not check_admin(self.headers):
+            self._send_json(401, {"error": "Not authorized. Please log in again."})
+            return
+
+        participants = body.get("participants") or []
+        match_results = body.get("match_results") or {}
+        bonus_results = body.get("bonus_results") or {}
+
+        try:
+            for p in participants:
+                name = str(p.get("name", "")).strip()
+                team = str(p.get("team", "")).strip()
+                if not name or team not in db.TEAM_KEYS:
+                    continue
+                participant_id = db.upsert_participant(name, team)
+                db.upsert_bonus_answers(participant_id, p.get("bonus") or {})
+        except ValueError as e:
+            self._send_json(400, {"error": str(e)})
+            return
+
+        for key in db.MATCH_ORDER:
+            if key in match_results:
+                db.set_match_winner(key, match_results[key])
+
+        for key, value in bonus_results.items():
+            if key in db.BONUS_KEYS:
+                db.set_bonus_result(key, value)
+
+        state = db.get_full_state()
+        config = db.load_config()
+        state["now"] = db.now_iso()
+        state["lock_time"] = config.get("lock_time")
+        state["locked"] = is_locked(config)
         self._send_json(200, state)
 
 
