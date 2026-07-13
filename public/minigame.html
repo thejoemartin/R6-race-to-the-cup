@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Red Six Penalty Shootout</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #111;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    overflow: hidden;
+    font-family: 'Press Start 2P', monospace;
+  }
+  canvas {
+    display: block;
+    image-rendering: pixelated;
+    border: 6px solid #000;
+    border-radius: 8px;
+    cursor: crosshair;
+    box-shadow: 0 8px 0 #000, 0 8px 24px rgba(0,0,0,0.5);
+  }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas" width="700" height="500"></canvas>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const W = 700, H = 500;
+
+// ─── Audio (tiny synthesized beeps, no files needed) ───────────────────────
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function beep(freq, type, duration, vol=0.25, delay=0) {
+  const o = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  o.connect(g); g.connect(audioCtx.destination);
+  o.type = type;
+  o.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+  g.gain.setValueAtTime(vol, audioCtx.currentTime + delay);
+  g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + duration);
+  o.start(audioCtx.currentTime + delay);
+  o.stop(audioCtx.currentTime + delay + duration);
+}
+function sfxKick()  { beep(220, 'square', 0.08, 0.2); }
+function sfxGoal()  { [523,659,784,1047].forEach((f,i)=>beep(f,'sine',0.18,0.22,i*0.07)); }
+function sfxSave()  { beep(140,'sawtooth',0.25,0.25); beep(90,'square',0.2,0.2,0.05); }
+function sfxWhistle(){ beep(1400,'sine',0.35,0.15); }
+function sfxClick() { beep(700,'square',0.05,0.12); }
+
+// ─── Robot kicker sprite ────────────────────────────────────────────────────
+const robotImg = new Image();
+robotImg.src = 'assets/cover/robot.png';
+
+// ─── Constants ──────────────────────────────────────────────────────────────
+const GOAL_LEFT = 130, GOAL_RIGHT = 570, GOAL_TOP = 110, GOAL_BOTTOM = 300;
+const ZONE_W = (GOAL_RIGHT - GOAL_LEFT) / 3;
+const TOTAL_KICKS = 5;
+
+function zoneFromX(x) {
+  if (x < GOAL_LEFT + ZONE_W) return 0;      // left
+  if (x < GOAL_LEFT + ZONE_W * 2) return 1;  // center
+  return 2;                                   // right
+}
+function zoneCenterX(z) { return GOAL_LEFT + ZONE_W * z + ZONE_W / 2; }
+
+// ─── State ──────────────────────────────────────────────────────────────────
+let state = 'start'; // start, ready, animating, result, gameover
+let kick = 0;
+let goals = 0;
+let frame = 0;
+let resultText = '';
+let resultTimer = 0;
+let particles = [];
+
+let ball = { x: 350, y: 400, targetX: 350, targetY: 200, startX: 350, startY: 400 };
+let keeper = { x: 350, targetX: 350, diveZone: 1 };
+let animT = 0;
+let shotZone = 1;
+let saved = false;
+
+function resetGame() {
+  kick = 0; goals = 0; frame = 0; particles = [];
+  state = 'start';
+}
+
+function startRound() {
+  state = 'ready';
+  ball.x = 350; ball.y = 400;
+  keeper.x = 350; keeper.targetX = 350;
+}
+
+function takeShot(clickX, clickY) {
+  if (state !== 'ready') return;
+  sfxKick();
+  shotZone = zoneFromX(clickX);
+  const targetX = Math.max(GOAL_LEFT + 20, Math.min(GOAL_RIGHT - 20, clickX));
+  const targetY = Math.max(GOAL_TOP + 15, Math.min(GOAL_BOTTOM - 10, clickY));
+
+  ball.startX = 350; ball.startY = 400;
+  ball.targetX = targetX; ball.targetY = targetY;
+
+  keeper.diveZone = Math.floor(Math.random() * 3);
+  keeper.startX = keeper.x;
+  keeper.targetX = zoneCenterX(keeper.diveZone);
+
+  saved = keeper.diveZone === shotZone;
+  animT = 0;
+  state = 'animating';
+}
+
+function spawnParticles(x, y, color, count=16, speed=4) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const v = Math.random() * speed + 1;
+    particles.push({ x, y, vx: Math.cos(a)*v, vy: Math.sin(a)*v, life: 1, decay: 0.03+Math.random()*0.03, r: Math.random()*3+1, color });
+  }
+}
+
+function resolveRound() {
+  kick++;
+  if (saved) {
+    resultText = 'SAVED!';
+    sfxSave();
+    spawnParticles(ball.targetX, ball.targetY, '#ffd23b', 14, 3);
+  } else {
+    goals++;
+    resultText = 'GOAL!';
+    sfxGoal();
+    spawnParticles(ball.targetX, ball.targetY, '#ff3b3b', 24, 5);
+  }
+  resultTimer = 70;
+  state = 'result';
+}
+
+// ─── Input ──────────────────────────────────────────────────────────────────
+canvas.addEventListener('click', (e) => {
+  audioCtx.resume();
+  const rect = canvas.getBoundingClientRect();
+  const x = (e.clientX - rect.left) * (W / rect.width);
+  const y = (e.clientY - rect.top) * (H / rect.height);
+
+  if (state === 'start') { sfxWhistle(); startRound(); return; }
+  if (state === 'ready') { takeShot(x, y); return; }
+  if (state === 'gameover') { sfxClick(); resetGame(); return; }
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.code === 'Space') {
+    e.preventDefault();
+    audioCtx.resume();
+    if (state === 'start') { sfxWhistle(); startRound(); }
+    else if (state === 'gameover') { sfxClick(); resetGame(); }
+  }
+});
+
+// ─── Update ─────────────────────────────────────────────────────────────────
+function update() {
+  frame++;
+  particles.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += 0.15; p.life -= p.decay; });
+  particles = particles.filter(p => p.life > 0);
+
+  if (state === 'animating') {
+    animT += 0.045;
+    const t = Math.min(1, animT);
+    ball.x = ball.startX + (ball.targetX - ball.startX) * t;
+    ball.y = ball.startY + (ball.targetY - ball.startY) * t;
+    keeper.x = keeper.startX + (keeper.targetX - keeper.startX) * Math.min(1, animT * 1.3);
+    if (t >= 1) resolveRound();
+  }
+
+  if (state === 'result') {
+    resultTimer--;
+    if (resultTimer <= 0) {
+      if (kick >= TOTAL_KICKS) state = 'gameover';
+      else startRound();
+    }
+  }
+}
+
+// ─── Draw helpers ───────────────────────────────────────────────────────────
+function drawPitch() {
+  ctx.fillStyle = '#0c0c0f';
+  ctx.fillRect(0, 0, W, H);
+
+  // crowd strip
+  const g = ctx.createLinearGradient(0, 0, 0, 90);
+  g.addColorStop(0, '#3a1a20'); g.addColorStop(1, '#1a2a3a');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, 90);
+  for (let i = 0; i < 60; i++) {
+    ctx.fillStyle = `hsl(${(i*37)%360}, 60%, ${30+((i*13)%25)}%)`;
+    ctx.fillRect((i * 47) % W, 10 + (i*23)%60, 6, 6);
+  }
+
+  // pitch
+  const pg = ctx.createLinearGradient(0, 90, 0, H);
+  pg.addColorStop(0, '#1e6b33'); pg.addColorStop(1, '#154d25');
+  ctx.fillStyle = pg;
+  ctx.fillRect(0, 90, W, H - 90);
+  ctx.fillStyle = 'rgba(255,255,255,0.05)';
+  for (let i = 0; i < 8; i++) ctx.fillRect(i * (W/8), 90, W/16, H - 90);
+
+  // penalty arc + spot
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(350, 400, 55, Math.PI, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  ctx.beginPath(); ctx.arc(350, 400, 3, 0, Math.PI*2); ctx.fill();
+}
+
+function drawGoal() {
+  // net
+  ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+  ctx.lineWidth = 1;
+  for (let x = GOAL_LEFT; x <= GOAL_RIGHT; x += 20) {
+    ctx.beginPath(); ctx.moveTo(x, GOAL_TOP); ctx.lineTo(x, GOAL_BOTTOM); ctx.stroke();
+  }
+  for (let y = GOAL_TOP; y <= GOAL_BOTTOM; y += 20) {
+    ctx.beginPath(); ctx.moveTo(GOAL_LEFT, y); ctx.lineTo(GOAL_RIGHT, y); ctx.stroke();
+  }
+  // posts
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(GOAL_LEFT, GOAL_TOP, GOAL_RIGHT - GOAL_LEFT, GOAL_BOTTOM - GOAL_TOP);
+
+  // zone dividers (subtle, only while aiming)
+  if (state === 'ready') {
+    ctx.strokeStyle = 'rgba(204,17,34,0.35)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6,6]);
+    ctx.beginPath();
+    ctx.moveTo(GOAL_LEFT + ZONE_W, GOAL_TOP); ctx.lineTo(GOAL_LEFT + ZONE_W, GOAL_BOTTOM);
+    ctx.moveTo(GOAL_LEFT + ZONE_W*2, GOAL_TOP); ctx.lineTo(GOAL_LEFT + ZONE_W*2, GOAL_BOTTOM);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
+function drawKeeper() {
+  const x = keeper.x, y = 210;
+  const diving = state === 'animating';
+  const lean = diving ? (keeper.targetX - keeper.startX) * 0.15 : 0;
+
+  ctx.save();
+  ctx.translate(x, y);
+  if (diving) ctx.rotate(lean * 0.01);
+
+  ctx.fillStyle = '#f2b705';
+  ctx.strokeStyle = '#111';
+  ctx.lineWidth = 2;
+  // body
+  ctx.beginPath();
+  ctx.roundRect(-14, -20, 28, 40, 6);
+  ctx.fill(); ctx.stroke();
+  // head
+  ctx.beginPath();
+  ctx.arc(0, -28, 10, 0, Math.PI*2);
+  ctx.fill(); ctx.stroke();
+  // arms out
+  ctx.beginPath();
+  ctx.roundRect(-30, -14, 16, 8, 4);
+  ctx.roundRect(14, -14, 16, 8, 4);
+  ctx.fill(); ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawBall() {
+  ctx.save();
+  ctx.translate(ball.x, ball.y);
+  ctx.fillStyle = '#fff';
+  ctx.strokeStyle = '#111';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(0, 0, 10, 0, Math.PI*2);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#111';
+  ctx.beginPath(); ctx.arc(0, 0, 3, 0, Math.PI*2); ctx.fill();
+  ctx.restore();
+}
+
+function drawKickerRobot() {
+  if (!robotImg.complete || robotImg.naturalWidth === 0) return;
+  const w = 90, h = w * (robotImg.naturalHeight / robotImg.naturalWidth);
+  const bob = state === 'ready' ? Math.sin(frame * 0.08) * 3 : 0;
+  ctx.drawImage(robotImg, 350 - w/2, 430 - h + bob, w, h);
+}
+
+function drawParticles() {
+  particles.forEach(p => {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, p.life);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, Math.max(0.1, p.r), 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  });
+}
+
+function pixelText(text, x, y, size, color, align='center') {
+  ctx.font = `${size}px 'Press Start 2P'`;
+  ctx.textAlign = align;
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y);
+}
+
+function drawHUD() {
+  pixelText(`KICK ${Math.min(kick+1, TOTAL_KICKS)}/${TOTAL_KICKS}`, 20, 30, 14, '#fff', 'left');
+  pixelText(`GOALS: ${goals}`, W - 20, 30, 14, '#ffd23b', 'right');
+}
+
+function drawStartScreen() {
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  ctx.fillRect(0, 0, W, H);
+  pixelText('RED SIX', W/2, H*0.32, 30, '#ff3b3b');
+  pixelText('PENALTY SHOOTOUT', W/2, H*0.4, 14, '#fff');
+  pixelText('CLICK IN THE GOAL TO AIM & SHOOT', W/2, H*0.54, 10, '#ccc');
+  pixelText(`${TOTAL_KICKS} KICKS. GOOD LUCK.`, W/2, H*0.6, 10, '#ccc');
+  if (Math.sin(frame*0.12) > 0) {
+    pixelText('CLICK OR PRESS SPACE TO START', W/2, H*0.75, 12, '#ffd23b');
+  }
+}
+
+function drawResultBanner() {
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, resultTimer / 20);
+  pixelText(resultText, W/2, H*0.28, 32, resultText === 'GOAL!' ? '#ff3b3b' : '#ffd23b');
+  ctx.restore();
+}
+
+function drawGameOver() {
+  ctx.fillStyle = 'rgba(0,0,0,0.6)';
+  ctx.fillRect(0, 0, W, H);
+  let msg, color;
+  if (goals === TOTAL_KICKS) { msg = 'PERFECT! HAT-TRICK HERO!'; color = '#ffd23b'; }
+  else if (goals >= 3) { msg = 'CLUTCH FINISH!'; color = '#ff3b3b'; }
+  else if (goals >= 1) { msg = 'NOT BAD, KEEP PRACTICING'; color = '#fff'; }
+  else { msg = 'THE KEEPER OWNED YOU'; color = '#888'; }
+
+  pixelText(`${goals}/${TOTAL_KICKS}`, W/2, H*0.35, 40, '#fff');
+  pixelText(msg, W/2, H*0.48, 12, color);
+  if (Math.sin(frame*0.12) > 0) {
+    pixelText('CLICK OR PRESS SPACE TO PLAY AGAIN', W/2, H*0.65, 11, '#ffd23b');
+  }
+}
+
+// ─── Main loop ──────────────────────────────────────────────────────────────
+function loop() {
+  update();
+  drawPitch();
+  drawGoal();
+  if (state !== 'start') {
+    drawKeeper();
+    drawKickerRobot();
+  }
+  if (state === 'ready' || state === 'animating') drawBall();
+  drawParticles();
+  if (state !== 'start') drawHUD();
+
+  if (state === 'start') drawStartScreen();
+  if (state === 'result') drawResultBanner();
+  if (state === 'gameover') drawGameOver();
+
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+</body>
+</html>

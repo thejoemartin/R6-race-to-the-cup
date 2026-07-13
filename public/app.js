@@ -236,9 +236,18 @@ document.getElementById("pickForm").addEventListener("submit", async (e) => {
   }
 });
 
+function initPressStart() {
+  const el = document.getElementById('pressStart');
+  if (!el) return;
+  el.addEventListener('click', () => {
+    window.open('minigame.html', 'redsixPenaltyShootout', 'width=720,height=540');
+  });
+}
+
 async function init() {
   await fetchState();
   loadSavedPick();
+  initPressStart();
   setInterval(fetchState, 20000);
 }
 

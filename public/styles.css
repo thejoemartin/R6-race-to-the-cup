@@ -246,6 +246,12 @@ body {
   text-shadow: 0 2px 4px rgba(0,0,0,0.8);
   letter-spacing: 1px;
   white-space: nowrap;
+  cursor: pointer;
+  padding: 6px 10px;
+}
+
+.press-start:hover {
+  color: #fff;
 }
 
 .blink { animation: blink-anim 1s steps(1) infinite; }
